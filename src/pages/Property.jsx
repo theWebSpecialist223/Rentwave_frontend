@@ -27,6 +27,14 @@ export default function Property() {
   const [loading, setLoading] = useState(true)
   const [unlocking, setUnlocking] = useState(false)
   const [activeImage, setActiveImage] = useState(0)
+  const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const [paymentError, setPaymentError] = useState(null)
+  const [paymentForm, setPaymentForm] = useState({
+    sender: '',
+    recipient: '',
+    paymentMethod: 'ecocash',
+    paymentDetail: '',
+  })
 
   const loadProperty = () =>
     api.get(`/properties/${id}/`)
@@ -44,16 +52,63 @@ export default function Property() {
     loadProperty().finally(() => setLoading(false))
   }, [id])
 
+  const isPaymentFormValid = () => {
+    const senderValid = paymentForm.sender.trim().length >= 3
+    const recipientValid = /.+@.+\..+/.test(paymentForm.recipient.trim())
+    const paymentDetailValid = paymentForm.paymentDetail.trim().length >= 3
+
+    return senderValid && recipientValid && paymentDetailValid
+  }
+
   const handleUnlock = () => {
+    if (property?.landlord_contact) {
+      return
+    }
+
+    if (!showPaymentForm) {
+      setShowPaymentForm(true)
+      setPaymentError(null)
+      return
+    }
+
+    if (!isPaymentFormValid()) {
+      setPaymentError('Please enter your sender details, a valid recipient email, and the required method details.')
+      return
+    }
+
     setUnlocking(true)
+    setPaymentError(null)
     setError(null)
 
-    api.post('/payments/unlock/', { property_id: property.id })
-      .then(() => loadProperty())
+    const paymentDetails = {}
+    if (paymentForm.paymentMethod === 'ecocash') {
+      paymentDetails.ecocash_number = paymentForm.paymentDetail
+    } else if (paymentForm.paymentMethod === 'omari') {
+      paymentDetails.omari_number = paymentForm.paymentDetail
+    } else if (paymentForm.paymentMethod === 'innbucks') {
+      paymentDetails.innbucks_account = paymentForm.paymentDetail
+    }
+
+    api.post('/payments/unlock/initiate/', {
+      order_id: `unlock-all-${Date.now()}`,
+      sender: paymentForm.sender,
+      recipient: paymentForm.recipient,
+      amount: Number(property.unlock_fee),
+      currency: 'USD',
+      payment_method: paymentForm.paymentMethod,
+      payment_details: paymentDetails,
+      unlock_all_properties: true,
+    })
+      .then(() => {
+        setShowPaymentForm(false)
+        setPaymentForm({ sender: '', recipient: '', paymentMethod: 'ecocash', paymentDetail: '' })
+        loadProperty()
+      })
       .catch((err) => {
         if (err.response?.status === 401) {
           navigate('/login')
         } else {
+          setPaymentError('Payment could not be processed. Please try again.')
           setError('Unable to unlock landlord details.')
         }
       })
@@ -74,6 +129,17 @@ export default function Property() {
 
   const pictures = property.pictures?.length ? property.pictures : []
   const mainImage = pictures[activeImage]
+  const isUnlocked = Boolean(
+    property.landlord_contact
+    || property.is_unlocked
+    || property.access_granted
+    || property.has_access
+    || property.unlock_status === 'unlocked'
+    || property.access_status === 'granted'
+    || property.unlock_status === true
+    || property.can_view_contact
+  )
+  const isLocked = property.unlock_required === false ? false : !isUnlocked
 
   return (
     <div className="space-y-6">
@@ -148,20 +214,31 @@ export default function Property() {
           </div>
 
           <div className="mt-6 space-y-5">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Address</h2>
-              <p className="mt-1 flex items-start gap-2 text-slate-600">
-                <svg className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-                </svg>
-                {property.address}
-              </p>
-            </div>
+            {isLocked && (
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Description</h2>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                  {property.description || 'A great rental opportunity with landlord contact available on unlock.'}
+                </p>
+              </div>
+            )}
+
+            {!isLocked && (
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Address</h2>
+                <p className="mt-1 flex items-start gap-2 text-slate-600">
+                  <svg className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                  </svg>
+                  {property.address}
+                </p>
+              </div>
+            )}
 
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Landlord details</h2>
-              {property.landlord_contact ? (
+              {isUnlocked ? (
                 <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
@@ -190,19 +267,87 @@ export default function Property() {
           <button
             type="button"
             className={`mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold transition active:scale-[0.98] ${
-              property.landlord_contact
+              isUnlocked
                 ? 'cursor-default bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
                 : 'bg-indigo-600 text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300'
             }`}
             onClick={handleUnlock}
-            disabled={unlocking || property.landlord_contact}
+            disabled={unlocking || isUnlocked}
           >
             {property.landlord_contact
               ? 'Contact unlocked'
               : unlocking
-                ? 'Unlocking…'
-                : `Unlock for $${property.unlock_fee}`}
+                ? 'Processing payment…'
+                : showPaymentForm
+                  ? 'Pay and unlock'
+                  : `Unlock for $${property.unlock_fee}`}
           </button>
+
+          {showPaymentForm && !property.landlord_contact && (
+            <form className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={(event) => event.preventDefault()}>
+              <div className="text-sm font-semibold text-slate-900">Payment details</div>
+              <div className="space-y-2">
+                <label className="block text-sm text-slate-600">
+                  <span className="mb-1 block">Payment method</span>
+                  <select
+                    value={paymentForm.paymentMethod}
+                    onChange={(event) => setPaymentForm((current) => ({ ...current, paymentMethod: event.target.value, paymentDetail: '' }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500"
+                  >
+                    <option value="ecocash">EcoCash</option>
+                    <option value="omari">Omari</option>
+                    <option value="innbucks">InnBucks</option>
+                  </select>
+                </label>
+
+                <label className="block text-sm text-slate-600">
+                  <span className="mb-1 block">Sender</span>
+                  <input
+                    type="text"
+                    value={paymentForm.sender}
+                    onChange={(event) => setPaymentForm((current) => ({ ...current, sender: event.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500"
+                    placeholder="Your phone number or wallet reference"
+                  />
+                </label>
+
+                <label className="block text-sm text-slate-600">
+                  <span className="mb-1 block">Recipient</span>
+                  <input
+                    type="email"
+                    value={paymentForm.recipient}
+                    onChange={(event) => setPaymentForm((current) => ({ ...current, recipient: event.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500"
+                    placeholder="recipient@example.com"
+                  />
+                </label>
+
+                <label className="block text-sm text-slate-600">
+                  <span className="mb-1 block">
+                    {paymentForm.paymentMethod === 'ecocash'
+                      ? 'EcoCash number'
+                      : paymentForm.paymentMethod === 'omari'
+                        ? 'Omari number'
+                        : 'InnBucks account'}
+                  </span>
+                  <input
+                    type="text"
+                    value={paymentForm.paymentDetail}
+                    onChange={(event) => setPaymentForm((current) => ({ ...current, paymentDetail: event.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500"
+                    placeholder={paymentForm.paymentMethod === 'ecocash' ? '+263780000000' : paymentForm.paymentMethod === 'omari' ? '+263780000000' : 'InnBucks account reference'}
+                  />
+                </label>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+                Amount: <span className="font-semibold text-slate-900">${Number(property?.unlock_fee || 0).toFixed(2)}</span>
+              </div>
+
+              {paymentError && <p className="text-sm text-red-600">{paymentError}</p>}
+              <p className="text-xs text-slate-500">Currency is set to USD by default for this unlock request.</p>
+            </form>
+          )}
           <Link
             to="/"
             className="mt-4 flex items-center justify-center gap-1 text-sm font-medium text-indigo-600 transition hover:text-indigo-700"
