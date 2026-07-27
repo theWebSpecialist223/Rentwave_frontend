@@ -93,7 +93,7 @@ export default function Property() {
       order_id: `unlock-all-${Date.now()}`,
       sender: paymentForm.sender,
       recipient: paymentForm.recipient,
-      amount: Number(property.unlock_fee),
+      amount: 2,
       currency: 'USD',
       payment_method: paymentForm.paymentMethod,
       payment_details: paymentDetails,
@@ -188,7 +188,7 @@ export default function Property() {
         <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-right shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">Monthly rent</p>
           <p className="mt-1 text-3xl font-bold text-slate-900">${property.rental_price}</p>
-          <p className="mt-2 text-sm text-slate-500">Unlock fee: ${property.unlock_fee}</p>
+          <p className="mt-2 text-sm text-slate-500">Unlock fee: $2</p>
         </div>
       </div>
 
@@ -280,7 +280,7 @@ export default function Property() {
                 ? 'Processing payment…'
                 : showPaymentForm
                   ? 'Pay and unlock'
-                  : `Unlock for $${property.unlock_fee}`}
+                  : 'Unlock for $2'}
           </button>
 
           {showPaymentForm && !property.landlord_contact && (
