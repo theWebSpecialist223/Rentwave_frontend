@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import PropertyCard from '../components/PropertyCard'
 import PropertyCardSkeleton from '../components/PropertyCardSkeleton'
+import UnlockLandlordsCard from '../components/UnlockLandlordsCard'
 
 export default function Home() {
   const [properties, setProperties] = useState([])
@@ -12,14 +13,21 @@ export default function Home() {
   const [maxPrice, setMaxPrice] = useState('')
   const [sortBy, setSortBy] = useState('newest')
 
-  useEffect(() => {
+  const loadProperties = () =>
     api.get('/properties/')
       .then((res) => setProperties(res.data))
       .catch(() => {
         setError('Unable to load properties. Please try again later.')
       })
-      .finally(() => setLoading(false))
+
+  useEffect(() => {
+    loadProperties().finally(() => setLoading(false))
   }, [])
+
+  // Unlocking is tenant-wide, not per-property, so every property in the
+  // list reflects the same unlock state — reading it off the first one
+  // (if any) is enough to know whether this tenant already has access.
+  const isUnlocked = properties.length > 0 && properties[0].is_unlocked
 
   const propertyTypes = useMemo(() => {
     const types = [...new Set(properties.map((property) => property.property_type).filter(Boolean))]
@@ -94,6 +102,13 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {!loading && (
+        <UnlockLandlordsCard
+          isUnlocked={isUnlocked}
+          onUnlocked={loadProperties}
+        />
+      )}
 
       <section>
         <div className="mb-6">
