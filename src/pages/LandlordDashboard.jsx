@@ -4,7 +4,7 @@ import PropertyImage from '../components/PropertyImage'
 
 const emptyForm = {
   title: '',
-  property_type: 'Apartment',
+  property_type: 'House',
   description: '',
   address: '',
   rental_price: '',

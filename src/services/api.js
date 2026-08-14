@@ -7,6 +7,21 @@ const api = axios.create({
   },
 })
 
+// The default Content-Type above is correct for normal JSON requests, but
+// it silently breaks multipart/form-data uploads (e.g. property image
+// uploads): axios won't auto-generate the multipart boundary if a
+// Content-Type header is already present, so the request goes out as
+// invalid JSON-labeled multipart data and Django rejects it with a 415.
+// Deleting the header here (rather than passing `undefined` per-call)
+// lets axios/the browser set the correct header + boundary automatically,
+// and fixes this for every FormData request in the app, not just one call site.
+api.interceptors.request.use((config) => {
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
+  return config
+})
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
