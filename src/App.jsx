@@ -6,6 +6,7 @@ import Signup from './pages/Signup'
 import PasswordResetRequest from './pages/PasswordResetRequest'
 import PasswordResetConfirm from './pages/PasswordResetConfirm'
 import LandlordDashboard from './pages/LandlordDashboard'
+import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 
 const navLinkClass = ({ isActive }) =>
@@ -53,7 +54,7 @@ function AuthNav() {
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
           {initial}
         </span>
-        <span className="max-w-[120px] truncate text-sm text-slate-700">{user.username}</span>
+        <span className="max-w-30 truncate text-sm text-slate-700">{user.username}</span>
       </div>
       {role === 'landlord' && (
         <NavLink to="/landlord" className={navLinkClass}>
@@ -102,7 +103,14 @@ function AppContent() {
             <Route path="/signup" element={<Signup />} />
             <Route path="/password-reset" element={<PasswordResetRequest />} />
             <Route path="/password-reset/confirm" element={<PasswordResetConfirm />} />
-            <Route path="/landlord" element={<LandlordDashboard />} />
+            <Route
+              path="/landlord"
+              element={
+                <ProtectedRoute role="landlord">
+                  <LandlordDashboard />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/properties/:id" element={<Property />} />
           </Routes>
         </main>
