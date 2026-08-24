@@ -43,7 +43,6 @@ export default function Home() {
         const haystack = [
           property.title,
           property.address,
-          property.city,
           property.property_type,
           property.description,
         ]
